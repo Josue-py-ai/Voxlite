@@ -1,0 +1,4 @@
+edge-tts>=6.1.12
+customtkinter>=5.2.2
+pyperclip>=1.9.0
+keyboard>=0.13.5
