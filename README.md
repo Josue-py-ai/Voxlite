@@ -42,32 +42,37 @@ A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader**
 
 ### 1. Linux
 
-#### Ubuntu / Debian / Pop!_OS (Automated)
+#### Ubuntu (`22.04`–`26.04`), Debian (`12`–`13`) & Pop!_OS (`22.04+`) — Automated GNOME Setup
 ```bash
-git clone https://github.com/Josue-py-ai/voxlite.git
+git clone https://github.com
 cd voxlite
 ./linux/install.sh
 ```
 
-#### Fedora / Arch Linux (System Packages + Manual Shortcut)
+#### Linux Mint (`21+`), Zorin OS (`17+`), Fedora (`39+`), Arch Linux, Manjaro & EndeavourOS
 ```bash
-# Fedora:
+# Ubuntu-based non-GNOME / Linux Mint (21+) / Zorin OS (17+):
+sudo apt update && sudo apt install -y python3-gi gir1.2-gtk-3.0 mpv wl-clipboard xclip pipx
+
+# Fedora Workstation (39+):
 sudo dnf install -y python3-gobject gtk3 mpv wl-clipboard xclip pipx
-# Arch Linux:
+
+# Arch Linux / Manjaro / EndeavourOS (Rolling Release):
 sudo pacman -S --needed python-gobject gtk3 mpv wl-clipboard xclip python-pipx
 
-# Then install edge-tts and link files:
+# Install edge-tts and link VoxLite launchers:
 pipx install edge-tts
 mkdir -p ~/.local/bin ~/.local/share/applications
-ln -sf "$(pwd)/linux/player-tts.py" ~/.local/bin/player-tts.py
-ln -sf "$(pwd)/linux/ler-texto" ~/.local/bin/ler-texto
-ln -sf "$(pwd)/linux/leitor-tts.desktop" ~/.local/share/applications/leitor-tts.desktop
-# Bind ~/.local/bin/ler-texto to Super+G in your Desktop Environment keyboard settings.
+ln -sf "\$(pwd)/linux/player-tts.py" ~/.local/bin/player-tts.py
+ln -sf "\$(pwd)/linux/ler-texto" ~/.local/bin/ler-texto
+ln -sf "\$(pwd)/linux/leitor-tts.desktop" ~/.local/share/applications/leitor-tts.desktop
+update-desktop-database ~/.local/share/applications
+# Finally, bind ~/.local/bin/ler-texto to Super+G in your Desktop Environment keyboard settings.
 ```
 
-### 2. Windows 10 / 11 / Server 2019+
+### 2. Windows 10 (`1809+`), Windows 11 (`22H2+`) & Windows Server (`2019+`)
 ```bat
-git clone https://github.com/Josue-py-ai/voxlite.git
+git clone https://github.com
 cd voxlite\windows
 install.bat
 ```
