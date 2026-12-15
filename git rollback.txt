@@ -1,0 +1,2 @@
+git -C /home/dev/workspace/projects/ubuntu-26.04-tts-reader reset --hard v1.0.0
+

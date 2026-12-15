@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VoxLite (Neural TTS)
+Comment=Lightweight Neural Text-to-Speech Reader
+Exec=python3 %h/.local/bin/player-tts.py
+Icon=audio-volume-high
+StartupWMClass=leitor-tts
+Categories=AudioVideo;Audio;Utility;
+Terminal=false

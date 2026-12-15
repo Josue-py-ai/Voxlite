@@ -1,0 +1,11 @@
+#!/bin/bash
+export PATH="$HOME/.local/bin:$PATH"
+TEXTO=$(wl-paste --primary 2>/dev/null)
+[ -z "$TEXTO" ] && TEXTO=$(wl-paste 2>/dev/null)
+[ -z "$TEXTO" ] && exit 0
+APP_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/tts-reader/app.sock"
+if [ -S "$APP_SOCK" ] && pgrep -f "player-tts.py" >/dev/null; then
+    printf "%s" "$TEXTO" | python3 -c 'import os,sys,socket; s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}","tts-reader","app.sock")); s.sendall(sys.stdin.read().encode()); s.close()'
+else
+    nohup python3 "$HOME/.local/bin/player-tts.py" --auto >/dev/null 2>&1 &
+fi
