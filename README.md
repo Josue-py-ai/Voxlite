@@ -1,24 +1,24 @@
 # VoxLite — Lightweight Neural TTS Reader
 
-[![License: MIT](https://shields.io)](LICENSE)
-[![Python 3.10+](https://shields.io)](https://python.org)
-[![Platform](https://shields.io)](#system-compatibility)
-[![Footprint](https://shields.io)](#architecture--engineering-highlights)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://python.org)
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%2010%2F11-lightgrey.svg)](#system-compatibility)
+[![Footprint](https://img.shields.io/badge/Footprint-%3C%205%20MB-brightgreen.svg)](#architecture--engineering-highlights)
 
-A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader** for **Linux** and **Windows 11**. It provides a compact floating player with natural neural voices and live karaoke highlighting — without installing a ~1 GB browser.
+A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader** for **Linux** and **Windows 10/11**. It provides a compact floating player with natural neural voices and live karaoke highlighting — without installing a ~1 GB browser.
 
 <!-- Uncomment the line below after placing your screenshot at assets/preview.png -->
-![VoxLite Preview](assets/preview.png)
+<!-- ![VoxLite Preview](assets/preview.png) -->
 
 > [!IMPORTANT]
-> **Voice Engine Notice:** This repository contains **only the lightweight desktop interface and controller scripts**. It does **not** bundle proprietary voice models or offline speech engines. To synthesize audio, it relies on the open-source **`edge-tts`** CLI package, which connects to Microsoft Edge's online neural speech service (active internet connection required for uncached text).
+> **Voice Engine Notice:** This repository contains **only the lightweight desktop interface and controller scripts**. It **does not** bundle proprietary voice models or offline speech engines. To synthesize audio, it relies on the open-source **`edge-tts`** CLI package, which connects to Microsoft Edge's online neural speech service (active internet connection required for uncached text).
 
 ---
 
 ## Key Features
 - **Global Shortcut & App Launcher:**
   - **Linux:** Launch from the Applications menu (**VoxLite**) or trigger on any selected text with **`Super + G`**.
-  - **Windows 11:** Launch from the Desktop shortcut or trigger on any selected text with **`Alt + G`**.
+  - **Windows 10/11:** Launch from the Desktop shortcut or trigger on any selected text with **`Alt + G`**.
 - **Built-in Language & Voice Selector:** Switch effortlessly between **PT-BR** (Francisca / Antonio), **EN-US** (Aria / Guy), **ES-ES** (Elvira), and **FR-FR** (Denise) directly from the player toolbar.
 - **Live Editable Text Box & Parallel Diff-Sync:** Paste multiple snippets or edit text mid-playback. Only newly added or modified chunks are synthesized in parallel (`4 workers`), preserving your current playback position.
 - **Smooth Karaoke Highlighting:** Synchronizes word-group highlights and auto-scrolls in real time via `mpv` IPC property observers (zero UI polling lag). **Double-click** any phrase to jump directly to it.
@@ -29,26 +29,45 @@ A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader**
 ## System Compatibility
 
 ### Linux (GTK 3 + Wayland / X11)
-- **Automated Support (`./linux/install.sh`):** Ubuntu `22.04 LTS`, `24.04 LTS`, `25.10`, `26.04 LTS` and Debian `12 (Bookworm)`, `13 (Trixie)` on GNOME.
-- **Manual Setup Compatible:** Fedora (`39+`), Arch Linux / Manjaro, Linux Mint (`21+`), Zorin OS (`17+`), and Pop!_OS (`22.04+`) via equivalent system packages (`python3-gobject`, `gtk3`, `mpv`, `wl-clipboard`/`xclip`, `pipx`).
+- **Automated Support (`./linux/install.sh`):** Ubuntu `22.04 LTS`, `24.04 LTS`, `25.10`, `26.04 LTS`, Debian `12 (Bookworm)`, `13 (Trixie)`, and Pop!_OS `22.04+` (GNOME).
+- **Manual Setup Compatible:** Fedora Workstation (`39+`), Arch Linux / Manjaro / EndeavourOS, Linux Mint (`21+`), and Zorin OS (`17+`) via equivalent system packages (`python3-gobject`, `gtk3`, `mpv`, `wl-clipboard`/`xclip`, `pipx`).
 
 ### Windows (CustomTkinter + Named Pipes IPC)
-- **Windows 11 (`22H2` / `23H2` / `24H2+`)** and **Windows 10 (`21H2+`)** with Python `3.10+` and `mpv` (installed automatically via `winget` in `install.bat`).
+- **Supported Versions:** **Windows 10** (`1809+` / `21H2+`), **Windows 11** (`22H2` / `23H2` / `24H2+`), and **Windows Server** (`2019` / `2022+`) with Python `3.10+`.
+- *(Note: Windows 7 and 8.1 are not supported because Python 3.10+ requires Windows 10/Server 2019 or newer).*
 
 ---
 
 ## Quick Installation
 
-### 1. Linux (Ubuntu / Debian GNOME)
+### 1. Linux
+
+#### Ubuntu / Debian / Pop!_OS (Automated)
 ```bash
-git clone git@github.com:Josue-py-ai/voxlite.git
+git clone https://github.com/Josue-py-ai/voxlite.git
 cd voxlite
 ./linux/install.sh
 ```
 
-### 2. Windows 11
+#### Fedora / Arch Linux (System Packages + Manual Shortcut)
+```bash
+# Fedora:
+sudo dnf install -y python3-gobject gtk3 mpv wl-clipboard xclip pipx
+# Arch Linux:
+sudo pacman -S --needed python-gobject gtk3 mpv wl-clipboard xclip python-pipx
+
+# Then install edge-tts and link files:
+pipx install edge-tts
+mkdir -p ~/.local/bin ~/.local/share/applications
+ln -sf "$(pwd)/linux/player-tts.py" ~/.local/bin/player-tts.py
+ln -sf "$(pwd)/linux/ler-texto" ~/.local/bin/ler-texto
+ln -sf "$(pwd)/linux/leitor-tts.desktop" ~/.local/share/applications/leitor-tts.desktop
+# Bind ~/.local/bin/ler-texto to Super+G in your Desktop Environment keyboard settings.
+```
+
+### 2. Windows 10 / 11 / Server 2019+
 ```bat
-git clone https://github.com{GH_USER}/voxlite.git
+git clone https://github.com/Josue-py-ai/voxlite.git
 cd voxlite\windows
 install.bat
 ```
@@ -66,10 +85,10 @@ install.bat
 voxlite/
 ├── core/       # Shared engine: VTT parser, chunker, MD5 cache & 4-worker parallel synthesis
 ├── linux/      # GTK 3 UI, Wayland/X11 clipboard bridge & XDG_RUNTIME_DIR (chmod 0700) IPC
-└── windows/    # CustomTkinter Win11 UI, Windows Named Pipes IPC & global Alt+G hotkey
+└── windows/    # CustomTkinter Win10/11 UI, Windows Named Pipes IPC & global Alt+G hotkey
 ```
 - **Zero-Polling Event Loop:** Uses `mpv`'s native JSON IPC `observe_property` stream in a background thread instead of UI timer polling, preventing main-thread stutter.
-- **Privilege & IPC Isolation (Linux):** Stores UNIX domain sockets and temporary caches inside `$XDG_RUNTIME_DIR/tts-reader` (`chmod 0700`, RAM-backed `tmpfs`).
+- **Privilege & IPC Isolation (Linux):** Stores UNIX domain sockets and temporary caches inside `$XDG_RUNTIME_DIR/tts-reader` (`chmod 0700`, RAM-backed `tmpfs`), following the freedesktop.org multi-user security standard.
 
 ---
 
@@ -82,7 +101,9 @@ voxlite/
 ## Author & Contact
 Built by **Josue de Melo** — *AI Solutions Builder & Desktop Automation Developer*
 
-- **GitHub:** [@Josue-py-ai](https://github.com{GH_USER})
+- **GitHub:** [@Josue-py-ai](https://github.com/Josue-py-ai)
 - **Issues & Feature Requests:** Open an [Issue](../../issues) to report bugs or suggest features.
 - **Direct Contact:** [josuedemelo@gmail.com](mailto:josuedemelo@gmail.com)
 - **License:** Licensed under the **MIT License** — see [LICENSE](LICENSE).
+
+> If you find **VoxLite** useful, consider giving this repository a ⭐ **Star**!
