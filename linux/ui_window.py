@@ -68,10 +68,8 @@ class VoxLiteWindow(Gtk.Window):
         self.tv.override_font(Pango.FontDescription("Sans 13"))
         self.scroll.add(self.tv)
 
-        # Captura duplo clique na fase CAPTURE antes do TextView selecionar texto
-        self.gesture = Gtk.GestureMultiPress.new(self.tv)
-        self.gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        self.gesture.connect("pressed", self.on_gesture_pressed)
+        # Captura Ctrl + Clique esquerdo diretamente no TextView (Wayland/X11)
+        self.tv.connect("button-press-event", self.on_ctrl_click)
 
         self.buf = self.tv.get_buffer()
         self.buf.connect("changed", self.on_buf_changed)
@@ -302,12 +300,21 @@ class VoxLiteWindow(Gtk.Window):
         idx = min(int((val / 100.0) * len(self.slots)), len(self.slots) - 1)
         self.jump_to(idx, 0.0)
 
-    def on_gesture_pressed(self, gesture, n_press, x, y):
-        if n_press != 2:
-            return
+    def on_ctrl_click(self, widget, event):
+        if event.button != 1 or not (event.state & Gdk.ModifierType.CONTROL_MASK):
+            return False
         if self.deb_id:
             GLib.source_remove(self.deb_id)
             self.deb_id = None
+            self.sync_text(self.get_text(), restart=False)
+        bx, by = self.tv.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(event.x), int(event.y))
+        res = self.tv.get_iter_at_location(bx, by)
+        it = res[1] if isinstance(res, tuple) else res
+        hit = self.anchors.find_target_at_iter(it)
+        if hit:
+            self.jump_to(hit[0], hit[1])
+            return True
+        return False
 
     def on_quit(self, *_):
         self.mpv.close()
