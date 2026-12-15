@@ -74,8 +74,13 @@ class VoxLiteWin(ctk.CTk):
         try:
             with open(PIPE_NAME, "r+b", buffering=0) as f:
                 f.write((json.dumps({"command": cmd}) + "\n").encode("utf-8"))
-                line = f.readline().decode("utf-8", errors="replace")
-                return json.loads(line) if line else None
+                buf = b""
+                while b"\n" not in buf:
+                    part = f.read(4096)
+                    if not part: break
+                    buf += part
+                line = buf.split(b"\n", 1)[0].decode("utf-8", errors="replace")
+                return json.loads(line) if line.strip() else None
         except Exception:
             return None
 
@@ -167,8 +172,7 @@ class VoxLiteWin(ctk.CTk):
         if not chunks: return
         self.token += 1
         tok, self.syncing = self.token, True
-        prev_items = list(self.items)
-        cur_h = prev_items[self.p_idx]["hash"] if (not restart and 0 <= self.p_idx < len(prev_items)) else None
+        cur_h = self.items[self.p_idx]["hash"] if (not restart and 0 <= self.p_idx < len(self.items)) else None
         cur_t = self.t_pos
         uncached = sum(1 for c in chunks if not self.engine.is_cached(c, self.voice))
 
@@ -181,6 +185,27 @@ class VoxLiteWin(ctk.CTk):
         if uncached > 0:
             self.btn_read.configure(text=f"⏳ 0/{uncached}...")
         threading.Thread(target=self._worker, args=(chunks, tok, restart, cur_h, cur_t, uncached), daemon=True).start()
+
+    def _reconcile_mpv_queue(self, snap, cur_h):
+        res_pl = self.mpv_cmd(["get_property", "playlist"])
+        live_files = [entry.get("filename", "") for entry in (res_pl.get("data") or [])] if res_pl else []
+        target_files = [x["mp3"] for x in snap]
+
+        common = 0
+        while common < len(live_files) and common < len(target_files) and live_files[common] == target_files[common]:
+            common += 1
+
+        for rem_i in range(len(live_files) - 1, common - 1, -1):
+            self.mpv_cmd(["playlist-remove", rem_i])
+
+        for extra_file in target_files[common:]:
+            self.mpv_cmd(["loadfile", extra_file, "append-play"])
+
+        if len(target_files) > common and (self.finished or (self.idle and not self.paused)):
+            self.finished, self.paused = False, False
+            self.mpv_cmd(["playlist-play-index", common])
+            self.mpv_cmd(["set_property", "pause", False])
+            self.btn_play.configure(text="⏸ Pause")
 
     def _worker(self, chunks, tok, restart, cur_h, cur_t, uncached):
         built, nd = [], 0
@@ -212,23 +237,7 @@ class VoxLiteWin(ctk.CTk):
                             self.map_offsets(snap)
                             self.items = snap
                             if not restart:
-                                old_hashes = [x["hash"] for x in prev_items]
-                                new_hashes = [x["hash"] for x in snap]
-                                if old_hashes and len(new_hashes) >= len(old_hashes) and new_hashes[:len(old_hashes)] == old_hashes:
-                                    for extra in snap[len(old_hashes):]:
-                                        self.mpv_cmd(["loadfile", extra["mp3"], "append-play"])
-                                else:
-                                    t_idx = next((k for k, x in enumerate(snap) if x["hash"] == cur_h), 0)
-                                    if cur_h and t_idx == self.p_idx:
-                                        for rem_i in range(len(prev_items) - 1, t_idx, -1):
-                                            self.mpv_cmd(["playlist-remove", rem_i])
-                                        for extra in snap[t_idx + 1:]:
-                                            self.mpv_cmd(["loadfile", extra["mp3"], "append-play"])
-                                    else:
-                                        m3u = os.path.join(CACHE_DIR, "queue.m3u")
-                                        open(m3u, "w", encoding="utf-8").write("\n".join(x["mp3"] for x in snap) + "\n")
-                                        self.mpv_cmd(["set_property", "playlist-start", t_idx])
-                                        self.mpv_cmd(["loadlist", m3u, "replace"])
+                                self._reconcile_mpv_queue(snap, cur_h)
                 self.after(0, step)
 
     def clear_box(self):
@@ -292,6 +301,11 @@ class VoxLiteWin(ctk.CTk):
         self.after(70, lambda: self.mpv_cmd(["set_property", "percent-pos", lpct]))
 
     def on_dbl_click(self, ev):
+        if self.deb_id:
+            self.after_cancel(self.deb_id)
+            self.deb_id = None
+            self.sync_text(self.get_text(), restart=False)
+            return "break"
         if not self.items: return
         idx_str = self.textbox._textbox.index(f"@{ev.x},{ev.y}")
         off = self.textbox._textbox.count("1.0", idx_str, "chars")
