@@ -1,7 +1,7 @@
 import os, subprocess
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GLib, Pango
+from gi.repository import Gtk, Gdk, GLib, Pango
 
 from tts_backend import VOICES, split_chunks, MpvController, PrioritySynthesizer
 from text_sync import parse_vtt_cues, LiveTextAnchorManager
@@ -68,10 +68,9 @@ class VoxLiteWindow(Gtk.Window):
         self.tv.override_font(Pango.FontDescription("Sans 13"))
         self.scroll.add(self.tv)
 
-        # Captura Ctrl + Clique na fase CAPTURE antes do TextView processar o evento
-        self.ctrl_gesture = Gtk.GestureMultiPress.new(self.tv)
-        self.ctrl_gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        self.ctrl_gesture.connect("pressed", self.on_ctrl_click)
+        # Captura Ctrl + Clique esquerdo (ao soltar o botão) e Ctrl + Enter usando a posição real do cursor
+        self.tv.connect("button-release-event", self.on_tv_click_release)
+        self.tv.connect("key-press-event", self.on_tv_key_press)
 
         self.buf = self.tv.get_buffer()
         self.buf.connect("changed", self.on_buf_changed)
@@ -302,23 +301,31 @@ class VoxLiteWindow(Gtk.Window):
         idx = min(int((val / 100.0) * len(self.slots)), len(self.slots) - 1)
         self.jump_to(idx, 0.0)
 
-    def on_ctrl_click(self, gesture, n_press, x, y):
-        if gesture.get_current_button() != 1:
-            return
-        ok_st, state = Gtk.get_current_event_state()
-        if not ok_st or not (state & Gdk.ModifierType.CONTROL_MASK):
-            return
+    def _jump_to_cursor(self):
         if self.deb_id:
             GLib.source_remove(self.deb_id)
             self.deb_id = None
             self.sync_text(self.get_text(), restart=False)
-        bx, by = self.tv.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
-        res = self.tv.get_iter_at_location(bx, by)
-        it = res[1] if isinstance(res, tuple) else res
+        it = self.buf.get_iter_at_mark(self.buf.get_insert())
         hit = self.anchors.find_target_at_iter(it)
         if hit:
-            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
             self.jump_to(hit[0], hit[1])
+            return True
+        return False
+
+    def on_tv_click_release(self, widget, event):
+        if event.button != 1:
+            return False
+        keymap = Gdk.Keymap.get_default()
+        mod_state = keymap.get_modifier_state() if keymap else 0
+        if mod_state & Gdk.ModifierType.CONTROL_MASK:
+            return self._jump_to_cursor()
+        return False
+
+    def on_tv_key_press(self, widget, event):
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and (event.state & Gdk.ModifierType.CONTROL_MASK):
+            return self._jump_to_cursor()
+        return False
 
     def on_quit(self, *_):
         self.mpv.close()
