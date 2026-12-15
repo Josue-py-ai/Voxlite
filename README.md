@@ -7,11 +7,17 @@
 
 A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader** for **Linux** and **Windows 10/11**. It provides a compact floating player with natural neural voices and live karaoke highlighting — without installing a ~1 GB browser.
 
-<!-- Uncomment the line below after placing your screenshot at assets/preview.png -->
-<!-- ![VoxLite Preview](assets/preview.png) -->
+![VoxLite Preview](assets/preview.png)
 
 > [!IMPORTANT]
 > **Voice Engine Notice:** This repository contains **only the lightweight desktop interface and controller scripts**. It **does not** bundle proprietary voice models or offline speech engines. To synthesize audio, it relies on the open-source **`edge-tts`** CLI package, which connects to Microsoft Edge's online neural speech service (active internet connection required for uncached text).
+
+---
+
+## What's New in v1.1.0
+- **Windows 10 / 11 / Server 2019+ Support:** Added native `CustomTkinter` desktop client controlled via Windows Named Pipes (`\\.\pipe\voxlite_mpv`) and global `Alt + G` hotkey.
+- **Modular Core Architecture:** Decoupled speech synthesis, VTT parsing, and caching into a shared `core/` engine, isolating OS-specific UI and IPC layers under `linux/` and `windows/`.
+- **Live `Gtk.TextMark` Karaoke & `CAPTURE` Gesture:** Replaced static character offsets with dynamic `Gtk.TextMark` anchors and GTK gesture capture so mid-text edits and double-click seeking stay 100% synchronized during playback.
 
 ---
 
