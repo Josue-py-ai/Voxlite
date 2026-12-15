@@ -68,8 +68,10 @@ class VoxLiteWindow(Gtk.Window):
         self.tv.override_font(Pango.FontDescription("Sans 13"))
         self.scroll.add(self.tv)
 
-        # Captura Ctrl + Clique esquerdo diretamente no TextView (Wayland/X11)
-        self.tv.connect("button-press-event", self.on_ctrl_click)
+        # Captura Ctrl + Clique na fase CAPTURE antes do TextView processar o evento
+        self.ctrl_gesture = Gtk.GestureMultiPress.new(self.tv)
+        self.ctrl_gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        self.ctrl_gesture.connect("pressed", self.on_ctrl_click)
 
         self.buf = self.tv.get_buffer()
         self.buf.connect("changed", self.on_buf_changed)
@@ -226,20 +228,20 @@ class VoxLiteWindow(Gtk.Window):
     def jump_to(self, slot_idx, seek_sec=0.0):
         if not (0 <= slot_idx < len(self.slots)):
             return
-        # Garante que todos os slots até slot_idx estejam na playlist do mpv
-        while self.queued_in_mpv <= slot_idx and self.slots[self.queued_in_mpv]["ready"]:
-            mp3 = self.slots[self.queued_in_mpv]["mp3"]
-            cmd = "replace" if self.queued_in_mpv == 0 else "append-play"
-            self.mpv.send(["loadfile", mp3, cmd])
+        slot = self.slots[slot_idx]
+        if not slot["ready"]:
+            return
+        self.finished, self.paused, self.active_key, self.p_idx, self.t_pos = False, False, None, slot_idx, seek_sec
+        self.mpv.send(["loadfile", slot["mp3"], "replace"])
+        self.queued_in_mpv = slot_idx + 1
+        while self.queued_in_mpv < len(self.slots) and self.slots[self.queued_in_mpv]["ready"]:
+            self.mpv.send(["loadfile", self.slots[self.queued_in_mpv]["mp3"], "append-play"])
             self.queued_in_mpv += 1
-        if slot_idx < self.queued_in_mpv:
-            self.finished, self.paused, self.active_key, self.p_idx = False, False, None, slot_idx
-            self.mpv.send(["playlist-play-index", slot_idx])
-            if seek_sec > 0:
-                GLib.timeout_add(70, lambda: (self.mpv.send(["seek", seek_sec, "absolute"]), self.mpv.send(["set_property", "pause", False]), False)[2])
-            else:
-                self.mpv.send(["set_property", "pause", False])
-            self.btn_play.set_label("⏸ Pause")
+        if seek_sec > 0:
+            GLib.timeout_add(130, lambda: (self.mpv.send(["seek", seek_sec, "absolute"]), self.mpv.send(["set_property", "pause", False]), False)[2])
+        else:
+            self.mpv.send(["set_property", "pause", False])
+        self.btn_play.set_label("⏸ Pause")
 
     def prev_block(self, _):
         if not self.slots:
@@ -300,21 +302,23 @@ class VoxLiteWindow(Gtk.Window):
         idx = min(int((val / 100.0) * len(self.slots)), len(self.slots) - 1)
         self.jump_to(idx, 0.0)
 
-    def on_ctrl_click(self, widget, event):
-        if event.button != 1 or not (event.state & Gdk.ModifierType.CONTROL_MASK):
-            return False
+    def on_ctrl_click(self, gesture, n_press, x, y):
+        if gesture.get_current_button() != 1:
+            return
+        ok_st, state = Gtk.get_current_event_state()
+        if not ok_st or not (state & Gdk.ModifierType.CONTROL_MASK):
+            return
         if self.deb_id:
             GLib.source_remove(self.deb_id)
             self.deb_id = None
             self.sync_text(self.get_text(), restart=False)
-        bx, by = self.tv.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(event.x), int(event.y))
+        bx, by = self.tv.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
         res = self.tv.get_iter_at_location(bx, by)
         it = res[1] if isinstance(res, tuple) else res
         hit = self.anchors.find_target_at_iter(it)
         if hit:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
             self.jump_to(hit[0], hit[1])
-            return True
-        return False
 
     def on_quit(self, *_):
         self.mpv.close()
