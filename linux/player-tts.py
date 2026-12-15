@@ -232,7 +232,8 @@ class TTSPlayer(Gtk.Window):
         if not chunks: return
         self.token += 1
         tok, self.syncing = self.token, True
-        cur_h = self.items[self.p_idx]["hash"] if (not restart and 0 <= self.p_idx < len(self.items)) else None
+        prev_items = list(self.items)
+        cur_h = prev_items[self.p_idx]["hash"] if (not restart and 0 <= self.p_idx < len(prev_items)) else None
         cur_t = self.t_pos
         uncached_total = sum(1 for c in chunks if not self.is_cached(c))
 
@@ -280,15 +281,25 @@ class TTSPlayer(Gtk.Window):
                             self.map_offsets(snap)
                             self.items = snap
                             if not restart:
-                                t_idx = next((k for k, x in enumerate(snap) if x["hash"] == cur_h), 0)
-                                m3u = os.path.join(RDIR, "queue.m3u")
-                                open(m3u, "w", encoding="utf-8").write("\n".join(x["mp3"] for x in snap) + "\n")
-                                self.mpv_cmd(["set_property", "playlist-start", t_idx])
-                                self.mpv_cmd(["loadlist", m3u, "replace"])
-                                if cur_h and cur_t > 0:
-                                    GLib.timeout_add(90, lambda: (self.mpv_cmd(["seek", cur_t, "absolute"]), self.mpv_cmd(["set_property", "pause", self.paused]), False)[2])
+                                old_hashes = [x["hash"] for x in prev_items]
+                                new_hashes = [x["hash"] for x in snap]
+                                # Se os blocos que já existiam não mudaram, apenas anexa os novos ao final sem interromper o áudio!
+                                if old_hashes and len(new_hashes) >= len(old_hashes) and new_hashes[:len(old_hashes)] == old_hashes:
+                                    for extra in snap[len(old_hashes):]:
+                                        self.mpv_cmd(["loadfile", extra["mp3"], "append-play"])
                                 else:
-                                    self.mpv_cmd(["set_property", "pause", self.paused])
+                                    t_idx = next((k for k, x in enumerate(snap) if x["hash"] == cur_h), 0)
+                                    # Remove itens futuros antigos e reinsere a partir do próximo sem reiniciar o áudio atual
+                                    if cur_h and t_idx == self.p_idx:
+                                        for rem_i in range(len(prev_items) - 1, t_idx, -1):
+                                            self.mpv_cmd(["playlist-remove", rem_i])
+                                        for extra in snap[t_idx + 1:]:
+                                            self.mpv_cmd(["loadfile", extra["mp3"], "append-play"])
+                                    else:
+                                        m3u = os.path.join(RDIR, "queue.m3u")
+                                        open(m3u, "w", encoding="utf-8").write("\n".join(x["mp3"] for x in snap) + "\n")
+                                        self.mpv_cmd(["set_property", "playlist-start", t_idx])
+                                        self.mpv_cmd(["loadlist", m3u, "replace"])
                                 if self.finished:
                                     self.finished, self.paused = False, False
                                     self.mpv_cmd(["set_property", "pause", False])
