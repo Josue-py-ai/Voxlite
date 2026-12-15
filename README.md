@@ -8,7 +8,7 @@
 A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader** for **Linux** and **Windows 11**. It provides a compact floating player with natural neural voices and live karaoke highlighting — without installing a ~1 GB browser.
 
 <!-- Uncomment the line below after placing your screenshot at assets/preview.png -->
-<!-- ![VoxLite Preview](assets/preview.png) -->
+![VoxLite Preview](assets/preview.png)
 
 > [!IMPORTANT]
 > **Voice Engine Notice:** This repository contains **only the lightweight desktop interface and controller scripts**. It does **not** bundle proprietary voice models or offline speech engines. To synthesize audio, it relies on the open-source **`edge-tts`** CLI package, which connects to Microsoft Edge's online neural speech service (active internet connection required for uncached text).
