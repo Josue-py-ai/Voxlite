@@ -17,7 +17,7 @@ A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader**
 ## What's New in v1.1.0
 - **Windows 10 / 11 / Server 2019+ Support:** Added native `CustomTkinter` desktop client controlled via Windows Named Pipes (`\\.\pipe\voxlite_mpv`) and global `Alt + G` hotkey.
 - **Modular Core Architecture:** Decoupled speech synthesis, VTT parsing, and caching into a shared `core/` engine, isolating OS-specific UI and IPC layers under `linux/` and `windows/`.
-- **Live `Gtk.TextMark` Karaoke & `CAPTURE` Gesture:** Replaced static character offsets with dynamic `Gtk.TextMark` anchors and GTK gesture capture so mid-text edits and double-click seeking stay 100% synchronized during playback.
+- **Live `Gtk.TextMark` Karaoke & Instant Seek (`Ctrl + Left-Click` / `Ctrl + Enter`):** Replaced static character offsets with dynamic `Gtk.TextMark` anchors. Hold **`Ctrl` + Left-Click** anywhere in the text (or press **`Ctrl + Enter`** at the cursor) to jump playback directly to that sentence without disrupting mid-text edits.
 
 ---
 
@@ -27,7 +27,7 @@ A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader**
   - **Windows 10/11:** Launch from the Desktop shortcut or trigger on any selected text with **`Alt + G`**.
 - **Built-in Language & Voice Selector:** Switch effortlessly between **PT-BR** (Francisca / Antonio), **EN-US** (Aria / Guy), **ES-ES** (Elvira), and **FR-FR** (Denise) directly from the player toolbar.
 - **Live Editable Text Box & Parallel Diff-Sync:** Paste multiple snippets or edit text mid-playback. Only newly added or modified chunks are synthesized in parallel (`4 workers`), preserving your current playback position.
-- **Smooth Karaoke Highlighting:** Synchronizes word-group highlights and auto-scrolls in real time via `mpv` IPC property observers (zero UI polling lag). **Double-click** any phrase to jump directly to it.
+- **Smooth Karaoke & Instant Seek (`Ctrl + Left-Click` / `Ctrl + Enter`):** Synchronizes word-group highlights and auto-scrolls in real time via `mpv` IPC property observers (zero UI polling lag). Hold **`Ctrl` + Left-Click** on any phrase (or press **`Ctrl + Enter`** at the text cursor) to jump directly to that sentence.
 - **Full Playback Controls:** Block navigation (`⏮` / `⏭`), Play/Pause/Repeat, Stop (resets to start without closing), and speed toggle (`1.0x` to `1.8x`).
 
 ---
