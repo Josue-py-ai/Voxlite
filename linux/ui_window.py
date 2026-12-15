@@ -301,12 +301,11 @@ class VoxLiteWindow(Gtk.Window):
         idx = min(int((val / 100.0) * len(self.slots)), len(self.slots) - 1)
         self.jump_to(idx, 0.0)
 
-    def _jump_to_cursor(self):
+    def _jump_to_iter(self, it):
         if self.deb_id:
             GLib.source_remove(self.deb_id)
             self.deb_id = None
             self.sync_text(self.get_text(), restart=False)
-        it = self.buf.get_iter_at_mark(self.buf.get_insert())
         hit = self.anchors.find_target_at_iter(it)
         if hit:
             self.jump_to(hit[0], hit[1])
@@ -319,12 +318,17 @@ class VoxLiteWindow(Gtk.Window):
         keymap = Gdk.Keymap.get_default()
         mod_state = keymap.get_modifier_state() if keymap else 0
         if mod_state & Gdk.ModifierType.CONTROL_MASK:
-            return self._jump_to_cursor()
+            bx, by = self.tv.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(event.x), int(event.y))
+            res = self.tv.get_iter_at_location(bx, by)
+            it = res[1] if isinstance(res, tuple) else res
+            self.buf.place_cursor(it)
+            return self._jump_to_iter(it)
         return False
 
     def on_tv_key_press(self, widget, event):
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and (event.state & Gdk.ModifierType.CONTROL_MASK):
-            return self._jump_to_cursor()
+            it = self.buf.get_iter_at_mark(self.buf.get_insert())
+            return self._jump_to_iter(it)
         return False
 
     def on_quit(self, *_):
