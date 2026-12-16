@@ -1,3 +1,4 @@
+from core.md_processor import prepare_speech_text
 import os, re, hashlib, subprocess, shutil
 from concurrent.futures import ThreadPoolExecutor
 
@@ -37,12 +38,24 @@ def parse_vtt(path):
     return cues
 
 def split_chunks(text, limit=280):
-    chunks = []
-    for p in re.split(r"\n+", text.strip()):
-        p = p.strip()
-        if not p:
-            continue
-        if len(p) <= limit:
+    blocks, cur_tbl = list(), list()
+    for raw_ln in text.splitlines():
+        s = raw_ln.strip()
+        is_tbl = (s.startswith("|") and "|" in s[1:]) or ("\t" in raw_ln and len(raw_ln.split("\t")) >= 2)
+        if is_tbl:
+            cur_tbl.append(raw_ln)
+        else:
+            if cur_tbl:
+                blocks.append("\n".join(cur_tbl))
+                cur_tbl.clear()
+            if s and prepare_speech_text(s):
+                blocks.append(s)
+    if cur_tbl:
+        blocks.append("\n".join(cur_tbl))
+
+    chunks = list()
+    for p in blocks:
+        if "\n" in p or len(p) <= limit:
             chunks.append(p)
         else:
             cur = ""
@@ -50,11 +63,9 @@ def split_chunks(text, limit=280):
                 if len(cur) + len(s) + 1 <= limit:
                     cur = f"{cur} {s}".strip()
                 else:
-                    if cur:
-                        chunks.append(cur)
+                    if cur: chunks.append(cur)
                     cur = s
-            if cur:
-                chunks.append(cur)
+            if cur: chunks.append(cur)
     return chunks
 
 class TTSEngine:
@@ -64,17 +75,19 @@ class TTSEngine:
         self.edge_bin = shutil.which("edge-tts") or os.path.expanduser("~/.local/bin/edge-tts")
 
     def is_cached(self, txt, voice):
-        h = hashlib.md5(f"{voice}:{txt}".encode("utf-8")).hexdigest()[:12]
+        spoken = prepare_speech_text(txt) or txt
+        h = hashlib.md5(f"v2:{voice}:{spoken}".encode("utf-8")).hexdigest()[:12]
         mp3 = os.path.join(self.cache_dir, f"tts_{h}.mp3")
         vtt = os.path.join(self.cache_dir, f"tts_{h}.vtt")
         return os.path.exists(mp3) and os.path.getsize(mp3) > 0 and os.path.exists(vtt)
 
     def synth_chunk(self, txt, voice):
-        h = hashlib.md5(f"{voice}:{txt}".encode("utf-8")).hexdigest()[:12]
+        spoken = prepare_speech_text(txt) or txt
+        h = hashlib.md5(f"v2:{voice}:{spoken}".encode("utf-8")).hexdigest()[:12]
         mp3, vtt, ftxt = [os.path.join(self.cache_dir, f"tts_{h}.{ext}") for ext in ("mp3", "vtt", "txt")]
         if not self.is_cached(txt, voice):
             with open(ftxt, "w", encoding="utf-8") as f:
-                f.write(txt)
+                f.write(spoken)
             subprocess.run(
                 [self.edge_bin, "--voice", voice, "-f", ftxt, "--write-media", mp3, "--write-subtitles", vtt],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL

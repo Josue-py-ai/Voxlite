@@ -1,3 +1,7 @@
+import time
+from mpris_service import MPRISService
+import unicodedata
+from md_processor import MarkdownStyler
 import os, subprocess
 import gi
 gi.require_version("Gtk", "3.0")
@@ -15,6 +19,8 @@ class VoxLiteWindow(Gtk.Window):
 
         self.speeds = [1.0, 1.2, 1.5, 1.8]
         self.spd_i = 1
+        self.font_size = 13
+        self.nav_lock_until = 0.0
         self.voice = VOICES[0][1]
         self.paused, self.finished = True, False
         self.slots, self.p_idx, self.pct, self.t_pos = [], 0, 0.0, 0.0
@@ -29,6 +35,7 @@ class VoxLiteWindow(Gtk.Window):
 
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         self.scale.set_draw_value(False)
+        self.scale.set_can_focus(False)
         self.scale.connect("change-value", self.on_seek)
         vbox.pack_start(self.scale, False, False, 0)
 
@@ -53,19 +60,26 @@ class VoxLiteWindow(Gtk.Window):
             hbox.pack_start(b, False, False, 0)
             setattr(self, attr, b)
 
-        self.cmb_voice = Gtk.ComboBoxText()
+        self.cmb_voice = Gtk.ComboBoxText(can_focus=False)
         for lbl, vid in VOICES:
             self.cmb_voice.append(vid, lbl)
         self.cmb_voice.set_active(0)
         self.cmb_voice.connect("changed", self.on_voice_changed)
         hbox.pack_start(self.cmb_voice, False, False, 0)
+        self.lbl_pos = Gtk.Label(label="")
+        hbox.pack_start(self.lbl_pos, False, False, 4)
 
         self.scroll = Gtk.ScrolledWindow(vexpand=True)
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         vbox.pack_start(self.scroll, True, True, 0)
 
         self.tv = Gtk.TextView(editable=True, cursor_visible=True, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=12, right_margin=12, top_margin=10, bottom_margin=10)
-        self.tv.override_font(Pango.FontDescription("Sans 13"))
+        self.tv.override_font(Pango.FontDescription(f"Sans {self.font_size}"))
+        self.tv.set_direction(Gtk.TextDirection.NONE)
+        self.tv.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
+        self.tv.connect("scroll-event", self.on_tv_scroll)
+        self.tv.connect("key-press-event", self.on_win_key_press)
+        self.connect("key-press-event", self.on_win_key_press)
         self.scroll.add(self.tv)
 
         # Captura Ctrl + Clique esquerdo (ao soltar o botão) e Ctrl + Enter usando a posição real do cursor
@@ -76,10 +90,26 @@ class VoxLiteWindow(Gtk.Window):
         self.buf.connect("changed", self.on_buf_changed)
         self.hl = self.buf.create_tag("hl", background="#f9e2af", foreground="#1e1e2e", weight=Pango.Weight.BOLD)
         self.anchors = LiveTextAnchorManager(self.buf)
+        self.md_styler = MarkdownStyler(self.buf)
 
+        self.mpris = MPRISService({
+            "play_pause": lambda: self.toggle_play(None),
+            "play": self._mpris_play,
+            "pause": self._mpris_pause,
+            "stop": lambda: self.stop_play(None),
+            "next": lambda: self.next_block(None),
+            "prev": lambda: self.prev_block(None),
+            "raise": self.present,
+            "quit": lambda: self.on_quit(None),
+            "get_status": self._mpris_status,
+            "get_rate": lambda: self.speeds[self.spd_i],
+            "get_meta": self._mpris_meta,
+        })
         GLib.timeout_add(60, self.render_loop)
 
     def on_mpv_event(self, msg):
+        if time.time() < self.nav_lock_until:
+            return
         ev = msg.get("event")
         if ev == "property-change":
             n, d = msg.get("name"), msg.get("data")
@@ -105,6 +135,8 @@ class VoxLiteWindow(Gtk.Window):
         if not tot or not (0 <= self.p_idx < tot):
             return True
         self.scale.set_value(((self.p_idx + self.pct / 100.0) / tot) * 100.0)
+        self.lbl_pos.set_text(f"{self.p_idx + 1}/{tot}")
+        self.mpris.notify_state_changed()
         if not self.finished:
             res = self.anchors.get_highlight_iters(self.p_idx, self.t_pos)
             if res:
@@ -117,7 +149,7 @@ class VoxLiteWindow(Gtk.Window):
         return True
 
     def get_text(self):
-        return self.buf.get_text(self.buf.get_start_iter(), self.buf.get_end_iter(), True).strip()
+        return unicodedata.normalize("NFC", self.buf.get_text(self.buf.get_start_iter(), self.buf.get_end_iter(), True)).strip()
 
     def on_buf_changed(self, _):
         if self.prog_edit:
@@ -136,7 +168,7 @@ class VoxLiteWindow(Gtk.Window):
                 except Exception:
                     pass
         if txt:
-            clean = txt.strip()
+            clean = unicodedata.normalize("NFC", txt.strip())
             self.prog_edit = True
             self.buf.set_text(clean)
             self.prog_edit = False
@@ -172,6 +204,7 @@ class VoxLiteWindow(Gtk.Window):
             new_slots.append({"hash": h, "raw": c, "mp3": mp3, "vtt": vtt, "cues": cues, "ready": ready})
 
         self.slots = new_slots
+        self.md_styler.apply()
         self.anchors.anchor_slots(self.slots)
 
         if restart:
@@ -230,7 +263,8 @@ class VoxLiteWindow(Gtk.Window):
         slot = self.slots[slot_idx]
         if not slot["ready"]:
             return
-        self.finished, self.paused, self.active_key, self.p_idx, self.t_pos = False, False, None, slot_idx, seek_sec
+        self.nav_lock_until = time.time() + 0.35
+        self.finished, self.paused, self.active_key, self.p_idx, self.t_pos, self.pct = False, False, None, slot_idx, seek_sec, 0.0
         self.mpv.send(["loadfile", slot["mp3"], "replace"])
         self.queued_in_mpv = slot_idx + 1
         while self.queued_in_mpv < len(self.slots) and self.slots[self.queued_in_mpv]["ready"]:
@@ -331,6 +365,71 @@ class VoxLiteWindow(Gtk.Window):
             return self._jump_to_iter(it)
         return False
 
+    def _set_font_size(self, new_size):
+        self.font_size = max(10, min(26, new_size))
+        self.tv.override_font(Pango.FontDescription(f"Sans {self.font_size}"))
+
+    def _ctrl_pressed(self):
+        km = Gdk.Keymap.get_default()
+        return bool(km and (km.get_modifier_state() & Gdk.ModifierType.CONTROL_MASK))
+
+    def on_tv_scroll(self, widget, event):
+        if not self._ctrl_pressed():
+            return False  # Keeps normal smooth scrolling untouched
+        ok_d, _, dy = event.get_scroll_deltas()
+        if ok_d and dy != 0:
+            delta = -1 if dy > 0 else 1
+        elif event.direction == Gdk.ScrollDirection.DOWN:
+            delta = -1
+        elif event.direction == Gdk.ScrollDirection.UP:
+            delta = 1
+        else:
+            return False
+        self._set_font_size(self.font_size + delta)
+        return True
+
+    def on_win_key_press(self, widget, event):
+        km = Gdk.Keymap.get_default()
+        mod = km.get_modifier_state() if km else 0
+        if mod & Gdk.ModifierType.MOD1_MASK:
+            if event.keyval == Gdk.KEY_Left:
+                self.prev_block(None)
+                return True
+            if event.keyval == Gdk.KEY_Right:
+                self.next_block(None)
+                return True
+        if event.keyval == Gdk.KEY_Escape:
+            self.toggle_play(None)
+            return True
+        if self._ctrl_pressed():
+            if event.keyval in (Gdk.KEY_plus, Gdk.KEY_equal, Gdk.KEY_KP_Add):
+                self._set_font_size(self.font_size + 1)
+                return True
+            if event.keyval in (Gdk.KEY_minus, Gdk.KEY_underscore, Gdk.KEY_KP_Subtract):
+                self._set_font_size(self.font_size - 1)
+                return True
+            if event.keyval in (Gdk.KEY_0, Gdk.KEY_KP_0):
+                self._set_font_size(13)
+                return True
+        return False
+
+    def _mpris_status(self):
+        if not self.slots or self.finished: return "Stopped"
+        return "Paused" if self.paused else "Playing"
+
+    def _mpris_meta(self):
+        if 0 <= self.p_idx < len(self.slots):
+            snippet = self.slots[self.p_idx]["raw"][:60].replace("\n", " ").strip()
+            return f"Block {self.p_idx + 1}/{len(self.slots)}: {snippet}", f"VoxLite ({self.voice})"
+        return "VoxLite", "Neural TTS Reader"
+
+    def _mpris_play(self):
+        if self.paused: self.toggle_play(None)
+
+    def _mpris_pause(self):
+        if not self.paused: self.toggle_play(None)
+
     def on_quit(self, *_):
+        self.mpris.close()
         self.mpv.close()
         Gtk.main_quit()

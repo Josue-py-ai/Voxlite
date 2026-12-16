@@ -1,3 +1,4 @@
+from md_processor import prepare_speech_text
 import os, re, json, time, socket, subprocess, threading, hashlib, shutil
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,12 +20,35 @@ VOICES = [
     ("FR-FR (Denise)", "fr-FR-DeniseNeural"),
 ]
 
+def prune_cache(max_files=120):
+    try:
+        files = [os.path.join(RDIR, f) for f in os.listdir(RDIR) if f.startswith("tts_")]
+        if len(files) > max_files:
+            files.sort(key=os.path.getmtime)
+            for old in files[:len(files) - max_files]:
+                os.remove(old)
+    except Exception:
+        pass
+
 def split_chunks(text, limit=260):
-    chunks = []
-    for p in re.split(r"\n+", text.strip()):
-        if not (p := p.strip()):
-            continue
-        if len(p) <= limit:
+    blocks, cur_tbl = list(), list()
+    for raw_ln in text.splitlines():
+        s = raw_ln.strip()
+        is_tbl = (s.startswith("|") and "|" in s[1:]) or ("\t" in raw_ln and len(raw_ln.split("\t")) >= 2)
+        if is_tbl:
+            cur_tbl.append(raw_ln)
+        else:
+            if cur_tbl:
+                blocks.append("\n".join(cur_tbl))
+                cur_tbl.clear()
+            if s and prepare_speech_text(s):
+                blocks.append(s)
+    if cur_tbl:
+        blocks.append("\n".join(cur_tbl))
+
+    chunks = list()
+    for p in blocks:
+        if "\n" in p or len(p) <= limit:
             chunks.append(p)
         else:
             cur = ""
@@ -103,7 +127,8 @@ class PrioritySynthesizer:
         self.token = 0
 
     def paths_for(self, text, voice):
-        h = hashlib.md5(f"{voice}:{text}".encode("utf-8")).hexdigest()[:12]
+        spoken = prepare_speech_text(text) or text
+        h = hashlib.md5(f"v2:{voice}:{spoken}".encode("utf-8")).hexdigest()[:12]
         return h, os.path.join(RDIR, f"tts_{h}.mp3"), os.path.join(RDIR, f"tts_{h}.vtt")
 
     def is_ready(self, text, voice):
@@ -111,13 +136,14 @@ class PrioritySynthesizer:
         return os.path.exists(mp3) and os.path.getsize(mp3) > 0 and os.path.exists(vtt)
 
     def synthesize_one(self, text, voice):
+        spoken = prepare_speech_text(text) or text
         h, mp3, vtt = self.paths_for(text, voice)
         if not self.is_ready(text, voice):
             tmp_txt = os.path.join(RDIR, f"tmp_{h}_{threading.get_ident()}.txt")
             tmp_mp3 = os.path.join(RDIR, f"tmp_{h}_{threading.get_ident()}.mp3")
             tmp_vtt = os.path.join(RDIR, f"tmp_{h}_{threading.get_ident()}.vtt")
             with open(tmp_txt, "w", encoding="utf-8") as f:
-                f.write(text)
+                f.write(spoken)
             subprocess.run(
                 [EDGE_BIN, "--voice", voice, "-f", tmp_txt, "--write-media", tmp_mp3, "--write-subtitles", tmp_vtt],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -148,6 +174,7 @@ class PrioritySynthesizer:
                     if tok != self.token: return
                     done += 1
                     on_item_done(tok, futs[fut], h, mp3, vtt, ok, done, len(order))
+            prune_cache()
             if tok == self.token:
                 on_all_done(tok)
 

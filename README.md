@@ -14,10 +14,10 @@ A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader**
 
 ---
 
-## What's New in v1.1.0
-- **Windows 10 / 11 / Server 2019+ Support:** Added native `CustomTkinter` desktop client controlled via Windows Named Pipes (`\\.\pipe\voxlite_mpv`) and global `Alt + G` hotkey.
-- **Modular Core Architecture:** Decoupled speech synthesis, VTT parsing, and caching into a shared `core/` engine, isolating OS-specific UI and IPC layers under `linux/` and `windows/`.
-- **Live `Gtk.TextMark` Karaoke & Instant Seek (`Ctrl + Left-Click` / `Ctrl + Enter`):** Replaced static character offsets with dynamic `Gtk.TextMark` anchors. Hold **`Ctrl` + Left-Click** anywhere in the text (or press **`Ctrl + Enter`** at the cursor) to jump playback directly to that sentence without disrupting mid-text edits.
+## What's New in v1.2.0
+- **Rich Markdown Rendering & Semantic Table Reading:** Automatically styles headings, bold, italic, and inline code inside the editor while hiding raw Markdown delimiters (`**`, `###`). Linearizes Markdown (`| Col | Val |`) and web TSV tables into natural spoken sentences (`"Column: Value."`) without reading raw pipes or symbols.
+- **Background & Bluetooth Media Controls (MPRIS2 & Windows Taskbar):** Added native D-Bus **MPRIS2** integration on Linux (GNOME top-bar media widget, lock screen, and hardware/Bluetooth media keys) and Windows Taskbar thumbnail buttons (`ITaskbarList3`) + media key hooks on Windows 10/11.
+- **Enhanced Reading Ergonomics:** Added Unicode `NFC` normalization, automatic RTL script detection, live block progress counter (`1/N`), dynamic font zoom (`Ctrl + Scroll`, `Ctrl +`, `Ctrl -`, `Ctrl + 0`), active-window `Esc` Play/Pause, and `Alt + Left/Right` block navigation (keeping arrow keys free for text editing).
 
 ---
 
@@ -28,7 +28,7 @@ A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader**
 - **Built-in Language & Voice Selector:** Switch effortlessly between **PT-BR** (Francisca / Antonio), **EN-US** (Aria / Guy), **ES-ES** (Elvira), and **FR-FR** (Denise) directly from the player toolbar.
 - **Live Editable Text Box & Parallel Diff-Sync:** Paste multiple snippets or edit text mid-playback. Only newly added or modified chunks are synthesized in parallel (`4 workers`), preserving your current playback position.
 - **Smooth Karaoke & Instant Seek (`Ctrl + Left-Click` / `Ctrl + Enter`):** Synchronizes word-group highlights and auto-scrolls in real time via `mpv` IPC property observers (zero UI polling lag). Hold **`Ctrl` + Left-Click** on any phrase (or press **`Ctrl + Enter`** at the text cursor) to jump directly to that sentence.
-- **Full Playback Controls:** Block navigation (`⏮` / `⏭`), Play/Pause/Repeat, Stop (resets to start without closing), and speed toggle (`1.0x` to `1.8x`).
+- **Full Playback & Keyboard Controls:** Block navigation (`⏮` / `⏭` or `Alt + Left/Right`), `Esc` Play/Pause (when focused), hardware/Bluetooth media key support, font zoom (`Ctrl + Scroll` / `Ctrl +/-/0`), Stop (resets to start without closing), and speed toggle (`1.0x` to `1.8x`).
 
 ---
 
