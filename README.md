@@ -50,7 +50,7 @@ A fast, lightweight, and privacy-focused **Text-to-Speech (TTS) desktop reader**
 
 #### Ubuntu (`22.04`–`26.04`), Debian (`12`–`13`) & Pop!_OS (`22.04+`) — Automated GNOME Setup
 ```bash
-git clone https://github.com
+git clone https://github.com/Josue-py-ai/voxlite.git
 cd voxlite
 ./linux/install.sh
 ```
@@ -78,7 +78,7 @@ update-desktop-database ~/.local/share/applications
 
 ### 2. Windows 10 (`1809+`), Windows 11 (`22H2+`) & Windows Server (`2019+`)
 ```bat
-git clone https://github.com
+git clone https://github.com/Josue-py-ai/voxlite.git
 cd voxlite\windows
 install.bat
 ```
